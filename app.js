@@ -945,14 +945,45 @@ function parseQuizWords(text) {
   }
 }
 
-/** まだ英和カードにない単語だけ追加する。すでにある語（CSV・取りこみ済み）は飛ばす */
+/** 比べるときは大文字小文字・アポストロフィの形・ハイフンと空白の有無を無視する（to-morrow と tomorrow を同じ語とみなすため） */
+function normalizeKey(text) {
+  return text.toLowerCase().replace(/’/g, "'").replace(/[-\s]/g, '');
+}
+
+/**
+ * 見出し語から、同じ語とみなす綴りをすべて出す。
+ * CSV は「rumor, ⦅英⦆-mour」「breath(-)taking」「chaperon(e)」のように別の綴りを略して書いているので展開する
+ */
+function headwordKeys(headword) {
+  const variants = headword.split(',').map(v => v.replace(/⦅[^⦆]*⦆/g, '').trim()).filter(Boolean);
+  const base = variants[0] || '';
+  // 「-fold」「de-」のような接辞の項目は、ふつうの単語と取り違えないよう比べる対象にしない
+  if (base.startsWith('-') || base.endsWith('-')) return [];
+  const keys = [];
+  for (const v of variants) {
+    if (v.endsWith('-')) continue;
+    if (v.startsWith('-')) {
+      // 「-mour」は元の綴りの最後の m 以降を置きかえる意味（rumor → rumour）
+      const fragment = v.slice(1);
+      const at = base.lastIndexOf(fragment[0]);
+      if (at > 0) keys.push(base.slice(0, at) + fragment);
+      continue;
+    }
+    keys.push(v.replace(/\(([\w-]+)\)/g, ''), v.replace(/\(([\w-]+)\)/g, '$1'));
+  }
+  return keys.map(normalizeKey).filter(Boolean);
+}
+
+/** まだ英和カードにない単語だけ追加する。すでにある語（CSV・取りこみ済み・その変化形）は飛ばす */
 function addQuizWords(list) {
-  const known = new Set(allWords.filter(w => w.dict === '英和').map(w => w.headword.toLowerCase()));
+  const known = new Set(allWords.filter(w => w.dict === '英和').flatMap(w => headwordKeys(w.headword)));
   let added = 0;
   for (const w of list) {
     const headword = w.word.trim();
-    if (known.has(headword.toLowerCase())) continue;
-    known.add(headword.toLowerCase());
+    // 対訳アプリは元の形（drank なら drink）も送ってくるので、それも合わせて比べる
+    const keys = [headword, ...(Array.isArray(w.bases) ? w.bases : [])].map(k => normalizeKey(String(k)));
+    if (keys.some(k => known.has(k))) continue;
+    keys.forEach(k => known.add(k));
     userWords.push({
       headword,
       meaning: String(w.meaning || ''),

@@ -2,7 +2,7 @@
    Service Worker - オフライン対応キャッシュ
    ============================================================ */
 
-const CACHE_NAME = 'flashcard-v10';
+const CACHE_NAME = 'flashcard-v11';
 
 // 初回インストール時にキャッシュするファイル一覧
 const FILES_TO_CACHE = [
