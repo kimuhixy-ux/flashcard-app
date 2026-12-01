@@ -1109,6 +1109,11 @@ async function init() {
 
     // PWA: Service Worker を登録
     if ('serviceWorker' in navigator) {
+      // 更新で SW が入れ替わったら1回だけ読み直す（そうしないと開いている画面が古いまま残る）
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController) location.reload();
+      });
       navigator.serviceWorker.register('service-worker.js')
         .then(() => console.log('Service Worker 登録完了'))
         .catch(e => console.warn('Service Worker 登録失敗:', e));

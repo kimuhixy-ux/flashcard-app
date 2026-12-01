@@ -2,7 +2,7 @@
    Service Worker - オフライン対応キャッシュ
    ============================================================ */
 
-const CACHE_NAME = 'flashcard-v7';
+const CACHE_NAME = 'flashcard-v8';
 
 // 初回インストール時にキャッシュするファイル一覧
 const FILES_TO_CACHE = [
@@ -26,7 +26,8 @@ self.addEventListener('install', (event) => {
       console.log('[SW] キャッシュを作成します');
       // 個別にキャッシュ（1つ失敗しても他は続行）
       return Promise.allSettled(
-        FILES_TO_CACHE.map(url => cache.add(url).catch(e => {
+        // ブラウザに残った古いファイルを拾わないよう、必ずサーバーから取り直す
+        FILES_TO_CACHE.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(e => {
           console.warn('[SW] キャッシュ失敗:', url, e);
         }))
       );
