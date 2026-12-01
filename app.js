@@ -18,6 +18,7 @@ const KEY_SETTINGS = 'wisdom_flashcards_settings_v1';
 const KEY_INTRO    = 'wisdom_flashcards_intro_v1';
 const KEY_USER_WORDS = 'wisdom_flashcards_user_words_v1';
 const KEY_REMOVED = 'wisdom_flashcards_removed_v1';
+const KEY_LAST_AUTO_IMPORT = 'wisdom_flashcards_last_auto_import_v1';
 
 /** 文型クイズから取りこんだ単語のID開始番号。CSVの行番号と重ならないよう大きく離す */
 const USER_ID_BASE = 1000000;
@@ -993,6 +994,24 @@ async function handleImportQuizWords() {
   document.getElementById('input-paste').focus();
 }
 
+/** 開いたとき・画面に戻ったときにクリップボードを見て、送られた単語があれば自動で取りこむ */
+async function autoImportFromClipboard() {
+  if (!navigator.clipboard || !navigator.clipboard.readText || document.visibilityState !== 'visible') return;
+  let text = '';
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    return; // 読み取りを許可されていない環境では、これまでどおりボタンで取りこむ
+  }
+  if (!text.trim().startsWith(WORDS_HEADER)) return;
+  // 同じ内容を開くたびに取りこみ直すと「登録済み」の表示が毎回出るので、前回と同じなら何もしない
+  let last = '';
+  try { last = localStorage.getItem(KEY_LAST_AUTO_IMPORT) || ''; } catch { /* 読めなければ毎回取りこむ */ }
+  if (text === last) return;
+  try { localStorage.setItem(KEY_LAST_AUTO_IMPORT, text); } catch { /* 保存できなくても取りこみは続ける */ }
+  importQuizText(text);
+}
+
 // ============================================================
 // キーボード操作（§4-B）
 // ============================================================
@@ -1106,6 +1125,10 @@ async function init() {
 
     // ホーム画面の統計を更新
     updateHomeScreen();
+
+    // 対訳アプリなどから送った単語を、ボタンを押さなくても取りこむ
+    autoImportFromClipboard();
+    window.addEventListener('focus', autoImportFromClipboard);
 
     // PWA: Service Worker を登録
     if ('serviceWorker' in navigator) {
