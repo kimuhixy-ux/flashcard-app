@@ -19,6 +19,7 @@ const KEY_INTRO    = 'wisdom_flashcards_intro_v1';
 const KEY_USER_WORDS = 'wisdom_flashcards_user_words_v1';
 const KEY_REMOVED = 'wisdom_flashcards_removed_v1';
 const KEY_LAST_AUTO_IMPORT = 'wisdom_flashcards_last_auto_import_v1';
+const KEY_DEDUPE_DONE = 'wisdom_flashcards_dedupe_v1';
 
 /** 文型クイズから取りこんだ単語のID開始番号。CSVの行番号と重ならないよう大きく離す */
 const USER_ID_BASE = 1000000;
@@ -990,6 +991,7 @@ function addQuizWords(list) {
       example: String(w.sentence || ''),
       translation: String(w.translation || ''),
       source: String(w.source || ''),
+      bases: Array.isArray(w.bases) ? w.bases.map(String) : [],
       regDate: getToday(),
     });
     added++;
@@ -997,6 +999,43 @@ function addQuizWords(list) {
   saveUserWords();
   allWords = allWords.filter(w => !w.isUser).concat(toUserCards());
   return { added, skipped: list.length - added };
+}
+
+/**
+ * 取りこみ済みの語と同じとみなす綴り。保存した元の形に加え、
+ * 元の形を保存する前に対訳アプリから取りこんだ語は、意味欄の「drink：…」から元の形を拾う
+ */
+function userWordKeys(u) {
+  const fromMeaning = String(u.meaning || '').split(' ／ ')
+    .map(part => part.split('：')[0].trim())
+    .filter(head => /^[A-Za-z][A-Za-z' -]*$/.test(head));
+  return [u.headword, ...(u.bases || []), ...fromMeaning].map(k => normalizeKey(String(k)));
+}
+
+/**
+ * 重複判定を広げる前に二重登録された語を1回だけ整理する。
+ * 先にあった方を残し、後の方は削除済み扱いにする（配列から消すと ID がずれて進捗が別の語に付くため）
+ */
+function hideDuplicateUserWords() {
+  try {
+    if (localStorage.getItem(KEY_DEDUPE_DONE)) return 0;
+  } catch {
+    return 0;
+  }
+  const known = new Set(allWords.filter(w => w.dict === '英和' && !w.isUser).flatMap(w => headwordKeys(w.headword)));
+  let hidden = 0;
+  userWords.forEach((u, i) => {
+    const keys = userWordKeys(u);
+    if (keys.some(k => known.has(k))) {
+      removedIds.add(USER_ID_BASE + i);
+      hidden++;
+    } else {
+      keys.forEach(k => known.add(k));
+    }
+  });
+  saveRemoved();
+  try { localStorage.setItem(KEY_DEDUPE_DONE, '1'); } catch { /* 次回また整理するだけなので問題ない */ }
+  return hidden;
 }
 
 function importQuizText(text) {
@@ -1153,6 +1192,12 @@ async function init() {
 
     // イベントリスナーを設定
     setupEventListeners();
+
+    const hidden = hideDuplicateUserWords();
+    if (hidden > 0) {
+      document.getElementById('import-words-msg').textContent =
+        `二重に登録されていた${hidden}語を整理しました（設定の削除済み一覧から戻せます）。`;
+    }
 
     // ホーム画面の統計を更新
     updateHomeScreen();
