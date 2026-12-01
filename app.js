@@ -971,7 +971,7 @@ function importQuizText(text) {
   const msg = document.getElementById('import-words-msg');
   const list = parseQuizWords(text);
   if (!list) {
-    msg.textContent = '文型クイズの単語が見つかりませんでした。クイズで「単語帳へ送る」を押してから、もう一度お試しください。';
+    msg.textContent = '送られた単語が見つかりませんでした。文型クイズか対訳アプリで「単語帳へ送る」を押してから、もう一度お試しください。';
     return false;
   }
   const { added, skipped } = addQuizWords(list);
