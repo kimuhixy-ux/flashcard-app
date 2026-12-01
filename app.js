@@ -954,7 +954,7 @@ function addQuizWords(list) {
     known.add(headword.toLowerCase());
     userWords.push({
       headword,
-      meaning: '',
+      meaning: String(w.meaning || ''),
       example: String(w.sentence || ''),
       translation: String(w.translation || ''),
       source: String(w.source || ''),
