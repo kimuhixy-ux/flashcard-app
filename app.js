@@ -606,7 +606,8 @@ function showLiteraryExample(word) {
   fillHighlighted(front, ex.en, ex.form);
   fillHighlighted(document.getElementById('lit-back-en'), ex.en, ex.form);
   document.getElementById('lit-back-ja').textContent = `訳: ${ex.ja}`;
-  document.getElementById('lit-back-source').textContent = `— ${ex.author}『${ex.work}』`;
+  // 著作権の切れた文学に用例がない現代語は作例にしたため、出典の代わりにそう示す
+  document.getElementById('lit-back-source').textContent = ex.work ? `— ${ex.author}『${ex.work}』` : '— 作例（文学作品に用例がないため作成）';
 }
 
 /** 文法・イディオムのカードだけ、要点・例文・出典を出す。表は文になることが多いので文字を小さくする */
